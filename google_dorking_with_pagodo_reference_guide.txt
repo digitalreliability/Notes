@@ -1,0 +1,247 @@
+================================================================================
+PASSIVE GOOGLE DORKING WITH PAGODO
+A Technical Guide to Automated Intelligence Gathering & Exposure Analysis
+================================================================================
+
+AUTHOR:   Security Research & Cyber Operations Group
+SUBJECT:  Passive Reconnaissance & Open Source Intelligence (OSINT)
+TOOLING:  pagodo Framework v1.x & yagooglesearch Integration
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+In modern digital reconnaissance, information exposure via public search engines 
+remains one of the most common vectors for critical data leaks. Organizations 
+frequently misconfigure web directories, inadvertently upload internal credentials 
+to public roots, or leave diagnostic endpoints exposed.
+
+Google Dorking—the art of using advanced search operators to uncover these 
+exposures—is an essential phase of security audits. However, executing manual 
+Google Dorks at scale triggers strict automated defensive responses from Google, 
+primarily leading to immediate client throttling, CAPTCHA blocks, and temporary 
+IP bans.
+
+pagodo (Passive Google Dork) is a specialized framework created by opsdisk to 
+solve this automation limitation. It permits security professionals to passively 
+and automatically query the Google Hacking Database (GHDB) while mimicking 
+realistic human interaction metrics, ensuring thorough, uninterrupted coverage 
+of an enterprise's external perimeter footprint.
+
+
+--------------------------------------------------------------------------------
+2. UNDERSTANDING GOOGLE DORKING & THE GHDB
+--------------------------------------------------------------------------------
+Google Dorking utilizes structural search parameters built into the Google search 
+engine infrastructure. Instead of tracking plain text phrases, advanced operators 
+restrict parameters to specific URL constructs, file extensions, or system 
+layouts.
+
+Key Operators Include:
+  * site:     Narrows queries to a specific root domain or Top-Level Domain 
+              (e.g., site:target.com).
+  * filetype: or ext: Searches for specific file extensions 
+              (e.g., filetype:log, ext:env, ext:sql).
+  * inurl:    Isolates results containing designated strings within the absolute 
+              URL track (e.g., inurl:wp-content/uploads).
+  * intitle:  Screens for website HTML titles matching key indicators 
+              (e.g., intitle:"index of /").
+  * intext:   Examines body copy text across indexed pages for exact matches 
+              (e.g., intext:"password hash").
+
+The Google Hacking Database (GHDB), managed by Offensive Security, catalogs 
+thousands of highly effective dork strings categorized by risk vectors. Manually 
+running thousands of these dorks is unfeasible, which is where pagodo bridges the 
+operational gap.
+
+[OPERATIONAL SECURITY ALERT]
+pagodo executes its inquiries entirely via third-party web endpoints, making it 
+a purely passive reconnaissance activity. The target infrastructure is never 
+touched directly by your infrastructure during the asset discovery phase; all 
+traffic originates from Google's crawlers having previously indexed the material.
+
+
+--------------------------------------------------------------------------------
+3. PAGODO ARCHITECTURE & DEPENDENCIES
+--------------------------------------------------------------------------------
+The pagodo architecture consists of two distinct functional blocks:
+  1. ghdb_scraper.py: An automated utility that connects to Exploit-DB's GHDB 
+     repository, extracts all active, numbered Google dorks, and organizes them 
+     systematically into a structured flat-file or JSON syntax.
+  2. pagodo.py: The main execution engine that reads the collected dorks, 
+     accepts configuration criteria, interfaces with the underlying search 
+     client, and isolates valid exposures tied to the target organization.
+
+Historically, automation frameworks failed because standard Python search 
+extensions triggered instant bot detection mechanisms. Modern pagodo relies 
+heavily on the yagooglesearch (Yet Another Google Search) Python library. This 
+advanced dependency mimics realistic, human-engineered browser flows by:
+  * Simulating initial navigation to google.com to establish valid browser 
+    tracking cookies.
+  * Appending &filter=0 natively to search queries to guarantee that Google 
+    doesn't hide relevant duplicate results.
+  * Enforcing highly granular, randomized delay thresholds between search 
+    engine results pages (SERPs).
+  * Offering built-in, native HTTP/HTTPS and SOCKS5 client proxy support with 
+    multi-proxy round-robin rotation.
+
+
+--------------------------------------------------------------------------------
+4. INSTALLATION & ENVIRONMENT SETUP
+--------------------------------------------------------------------------------
+To avoid system library pollution, deploy pagodo inside a clean Python virtual 
+environment. Ensure your runtime environment runs Python 3.6 or higher.
+
+Step 1: Clone the Repository and Establish Virtual Environment
+  $ git clone https://github.com/opsdisk/pagodo.git
+  $ cd pagodo
+  $ python3 -m venv venv
+  $ source venv/bin/activate
+
+Step 2: Upgrade Tooling and Install Required Packages
+  $ pip install --upgrade pip setuptools
+  $ pip install -r requirements.txt
+
+
+--------------------------------------------------------------------------------
+5. STAGE 1 EXECUTION: EXTRACTING THE LATEST DORKS
+--------------------------------------------------------------------------------
+Before hunting for vulnerabilities, you must seed the tool with the most up-to-date 
+dorks. While the repository contains pre-scraped lists, the threat landscape 
+shifts daily. Run ghdb_scraper.py to pull live definitions:
+
+  $ python ghdb_scraper.py -s -j -i
+
+Switch Parameters Explained:
+  -s  Commands the script to save results as a text file (all_google_dorks.txt).
+  -j  Forces output formatting into JSON (all_google_dorks.json) to preserve 
+      categorical metadata.
+  -i  Extracts categorized lists into distinct files based on vulnerability 
+      profiles (e.g., Files containing passwords, Sensitive Directories).
+
+
+--------------------------------------------------------------------------------
+6. STAGE 2 EXECUTION: RUNNING TARGETED ATTACKS
+--------------------------------------------------------------------------------
+With the fresh dork definitions localized inside the dorks/ directory, you can 
+now launch pagodo.py against your assessment perimeter.
+
+Core Command-Line Arguments:
+  -d <domain>   [String]    (Required) Specifies the target domain configuration 
+                            scope (e.g., example.com).
+  -g <path>     [File Path] (Required) Points to the text file housing the dorks 
+                            list to feed into the scanner.
+  -i <seconds>  [Integer]   Sets the minimum sleep delay between consecutive 
+                            dork queries. Default: 30.
+  -x <seconds>  [Integer]   Sets the maximum sleep delay between queries. Works 
+                            with -i to randomize lookups.
+  -m <integer>  [Integer]   Maximum search results pages to fetch per dork query 
+                            before moving to the next.
+  -s <path>     [File Path] The specific destination file path to record 
+                            discovered exposure URLs (loot).
+  -p <string>   [String]    Comma-separated proxy addresses for round-robin 
+                            rotation (e.g., socks5://127.0.0.1:9050).
+
+Scenario A: Basic Targeted Enterprise Scan
+The following command executes a default check against the domain enterprise.com 
+utilizing the comprehensive master list of scraped dorks. It relies on default 
+conservative timing arrays to evade basic signature detection:
+
+  $ python pagodo.py -d enterprise.com -g dorks/all_google_dorks.txt -s loot_enterprise.txt
+
+Scenario B: Operational Evasion & High-OpSec Configuration
+For robust perimeters or extensive scans, you should configure wide gaps in 
+requests, restrict max result collection to avoid paging traps, and pass requests 
+through multiple proxies to shift IP identities automatically.
+
+  $ python pagodo.py -d enterprise.com -g dorks/all_google_dorks.txt -i 45 -x 150 -m 3 -p "http://10.10.1.10:8080,socks5h://10.10.1.11:9050" -s sensitive_exposures.txt
+
+In this scenario, individual lookups dynamically pause anywhere from 45 to 150 
+seconds apart. The system routes subsequent queries alternately through an HTTP 
+proxy and a SOCKS5 proxy, seamlessly mitigating risk of edge-block constraints.
+
+
+--------------------------------------------------------------------------------
+7. CATEGORIZED DORKING FOR SPECIFIC FOCUS AREAS
+--------------------------------------------------------------------------------
+Running all 7,000+ available dorks can take a significant amount of time due to 
+required anti-blocking delays. For rapid assessments, target specific high-impact 
+threat profiles using individual files extracted by the scraper:
+
+Hunting for Exposed Credentials & Passwords:
+  $ python pagodo.py -d enterprise.com -g dorks/files_containing_passwords.dorks -s passwords.txt
+
+  This targets specific patterns including unsecured configuration files 
+  (config.json, .env), localized configuration parameters, database export scripts 
+  containing cleartext database roots, or standard configuration storage layouts.
+
+Detecting Exposed Storage & Vulnerable Directories:
+  $ python pagodo.py -d enterprise.com -g dorks/sensitive_directories.dorks -s directories.txt
+
+  Focuses on uncovering public access to server roots (Index of /), version 
+  control files (.git/HEAD), public logs, back-ups, or unauthenticated staging 
+  files left behind by development cycles.
+
+
+--------------------------------------------------------------------------------
+8. ANALYZING THE LOOT & VERIFICATION
+--------------------------------------------------------------------------------
+Once execution terminates, open the file specified via the -s switch. pagodo 
+outputs clean, raw text listing targeted matching URLs.
+
+Sample Output Format:
+  [+] Target: enterprise.com
+  [+] Dork: filetype:env "DB_PASSWORD" -> https://enterprise.com/sub/production.env -> https://api.enterprise.com/staging/.env
+  [+] Dork: intitle:"Index of" "backup.sql" -> https://storage.enterprise.com/v2/backup.sql
+
+[VALIDATION WARNING]
+Do not interact aggressively with uncovered URLs using automated vulnerability 
+scanners without explicit authorization. Manually review endpoints or employ 
+curl tools using careful headers to confirm if the information leak is an active, 
+live file or a false-positive layout cached by historic indexes.
+
+
+--------------------------------------------------------------------------------
+9. DEFENSIVE REMEDIATION: CLOSING THE GAPS
+--------------------------------------------------------------------------------
+If your organization is flagged during a pagodo sweep, defensive teams should 
+execute immediate mitigation workflows to secure exposed files:
+
+1. Deploy Strict Robots.txt Directives
+   Instruct search engine web crawlers to stay out of sensitive development, 
+   staging, or asset paths using precise exclusions:
+   
+   User-agent: *
+   Disallow: /config/
+   Disallow: /backups/
+   Disallow: /staging/
+   Disallow: /*.env$
+   Disallow: /*.log$
+
+2. Implement X-Robots-Tag Headers
+   For non-HTML assets like PDF reports, Excel database exports, or raw text 
+   configuration files where an on-page meta tag cannot be embedded, enforce 
+   an HTTP response header via your web server (Nginx or Apache):
+   
+   X-Robots-Tag: noindex, nofollow, noarchive
+
+3. Cleanse Google Cache Instantly
+   Fixing the exposure on your server does not delete it from Google's active 
+   index repository. An attacker can still read old data via Google's "Cached" 
+   link feature. Authenticate into your organization's Google Search Console, 
+   head to the Removals dashboard, and request an urgent URL removal to 
+   permanently wipe the historical record.
+
+
+--------------------------------------------------------------------------------
+10. CONCLUSION & LEGAL DISCLAIMER
+--------------------------------------------------------------------------------
+Automated passive dorking using pagodo is a highly effective, low-impact mechanism 
+to identify structural weaknesses before malicious actors exploit them. By 
+leveraging smart search clients like yagooglesearch, security analysts can run 
+deep reconnaissance at scale without risking operational blocks.
+
+Disclaimer: This documentation is structured exclusively for educational and 
+authorized penetration testing assessment frameworks. Scraping search engine 
+outputs outside clear parameters can violate third-party terms of service. Always 
+secure appropriate administrative authorization prior to scanning corporate parameters.
+================================================================================
