@@ -142,18 +142,18 @@ Core Command-Line Arguments:
                             rotation (e.g., socks5://127.0.0.1:9050).
 
 Scenario A: Basic Targeted Enterprise Scan
-The following command executes a default check against the domain enterprise.com 
+The following command executes a default check against the domain testphp.vulnweb.com 
 utilizing the comprehensive master list of scraped dorks. It relies on default 
 conservative timing arrays to evade basic signature detection:
 
-  $ python pagodo.py -d enterprise.com -g dorks/all_google_dorks.txt -s loot_enterprise.txt
+  $ python pagodo.py -d testphp.vulnweb.com -g dorks/all_google_dorks.txt -s loot_enterprise.txt
 
 Scenario B: Operational Evasion & High-OpSec Configuration
 For robust perimeters or extensive scans, you should configure wide gaps in 
 requests, restrict max result collection to avoid paging traps, and pass requests 
 through multiple proxies to shift IP identities automatically.
 
-  $ python pagodo.py -d enterprise.com -g dorks/all_google_dorks.txt -i 45 -x 150 -m 3 -p "http://10.10.1.10:8080,socks5h://10.10.1.11:9050" -s sensitive_exposures.txt
+  $ python pagodo.py -d testphp.vulnweb.com -g dorks/all_google_dorks.txt -i 45 -x 150 -m 3 -p "http://10.10.1.10:8080,socks5h://10.10.1.11:9050" -s sensitive_exposures.txt
 
 In this scenario, individual lookups dynamically pause anywhere from 45 to 150 
 seconds apart. The system routes subsequent queries alternately through an HTTP 
@@ -168,14 +168,14 @@ required anti-blocking delays. For rapid assessments, target specific high-impac
 threat profiles using individual files extracted by the scraper:
 
 Hunting for Exposed Credentials & Passwords:
-  $ python pagodo.py -d enterprise.com -g dorks/files_containing_passwords.dorks -s passwords.txt
+  $ python pagodo.py -d testphp.vulnweb.com -g dorks/files_containing_passwords.dorks -s passwords.txt
 
   This targets specific patterns including unsecured configuration files 
   (config.json, .env), localized configuration parameters, database export scripts 
   containing cleartext database roots, or standard configuration storage layouts.
 
 Detecting Exposed Storage & Vulnerable Directories:
-  $ python pagodo.py -d enterprise.com -g dorks/sensitive_directories.dorks -s directories.txt
+  $ python pagodo.py -d testphp.vulnweb.com -g dorks/sensitive_directories.dorks -s directories.txt
 
   Focuses on uncovering public access to server roots (Index of /), version 
   control files (.git/HEAD), public logs, back-ups, or unauthenticated staging 
@@ -189,9 +189,9 @@ Once execution terminates, open the file specified via the -s switch. pagodo
 outputs clean, raw text listing targeted matching URLs.
 
 Sample Output Format:
-  [+] Target: enterprise.com
-  [+] Dork: filetype:env "DB_PASSWORD" -> https://enterprise.com/sub/production.env -> https://api.enterprise.com/staging/.env
-  [+] Dork: intitle:"Index of" "backup.sql" -> https://storage.enterprise.com/v2/backup.sql
+  [+] Target: testphp.vulnweb.com
+  [+] Dork: filetype:env "DB_PASSWORD" -> https://testphp.vulnweb.com/sub/production.env -> https://api.testphp.vulnweb.com/staging/.env
+  [+] Dork: intitle:"Index of" "backup.sql" -> https://storage.testphp.vulnweb.com/v2/backup.sql
 
 [VALIDATION WARNING]
 Do not interact aggressively with uncovered URLs using automated vulnerability 
